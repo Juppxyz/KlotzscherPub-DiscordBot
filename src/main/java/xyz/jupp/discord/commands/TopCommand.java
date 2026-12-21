@@ -9,6 +9,7 @@ import xyz.jupp.discord.log.LoggerUtil;
 import xyz.jupp.discord.utils.EmbedMessageUtil;
 
 import java.awt.*;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 public class TopCommand implements Command {
@@ -20,15 +21,17 @@ public class TopCommand implements Command {
     public void action(SlashCommandInteractionEvent event) {
         Member member = event.getMember();
         logger.log("execute top command", member.getId());
-        RegularCollection regularCollection = new RegularCollection(member);
-        String[] userActiveTimesMap = regularCollection.getMostActiveTimeUser();
 
-        String member_name = userActiveTimesMap[0];
-        String active_time = userActiveTimesMap[1];
+        Optional<RegularCollection.TopEntry> top = RegularCollection.getMostActive();
+        if (top.isEmpty()) {
+            event.replyEmbeds(EmbedMessageUtil.buildSlashCommand("Es wurde noch keine aktive Zeit erfasst.", Color.BLUE))
+                    .setEphemeral(true).queue();
+            return;
+        }
 
-        long activeTime = TimeUnit.MILLISECONDS.toHours(Long.parseLong(active_time));
+        long activeTime = TimeUnit.MILLISECONDS.toHours(top.get().activeTime());
         String timeText = activeTime == 1 ? "1 Stunde" : activeTime + " Stunden";
-        event.replyEmbeds(EmbedMessageUtil.buildSlashCommand("\uD83C\uDFC6 King of the Hill ist: " + member_name+ ", mit stolzen " + timeText + "!", Color.BLUE)).queue();
+        event.replyEmbeds(EmbedMessageUtil.buildSlashCommand("🏆 King of the Hill ist: " + top.get().memberName() + ", mit stolzen " + timeText + "!", Color.BLUE)).queue();
     }
 
     @Override

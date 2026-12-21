@@ -1,90 +1,68 @@
 package xyz.jupp.discord.database;
 
-import com.mongodb.client.FindIterable;
 import com.mongodb.client.MongoCollection;
-import net.dv8tion.jda.api.entities.Member;
+import com.mongodb.client.model.FindOneAndUpdateOptions;
+import com.mongodb.client.model.ReturnDocument;
+import com.mongodb.client.model.Updates;
 import org.bson.Document;
-import org.bson.conversions.Bson;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import xyz.jupp.discord.log.LoggerUtil;
 
-import java.util.Map;
+import java.util.Optional;
 
 import static com.mongodb.client.model.Filters.eq;
 
-public class RegularCollection {
-    private RegularCollection () {}
+/** Collection "stammkunden": je Mitglied die aufsummierte aktive Sprachzeit in Millisekunden. */
+public final class RegularCollection {
+    private RegularCollection() {}
 
     // logger
     private final static LoggerUtil log = new LoggerUtil(RegularCollection.class.getSimpleName());
 
-    private Member member;
-    private final MongoCollection<Document> mongoCollection = MongoDB.getInstance().getDatabase().getCollection("stammkunden");
+    public record TopEntry(String memberName, long activeTime) {}
 
-
-    // constructor
-    public RegularCollection(@NotNull Member member){
-        this.member = member;
+    private static MongoCollection<Document> collection() {
+        return MongoDB.getInstance().getDatabase().getCollection("stammkunden");
     }
 
-
-    public boolean existMemberInDatabase(){
-        Bson searchFilter = eq("member_id", member.getId());
-        FindIterable<Document> iterable = getMongoCollection().find(searchFilter);
-        return iterable.first() != null;
+    /**
+     * Addiert Zeit atomar auf (und legt das Mitglied bei Bedarf an).
+     * @return die neue Gesamtzeit in Millisekunden
+     */
+    public static long addActiveTime(@NotNull String memberId, @NotNull String memberName, long deltaMillis) {
+        Document after = collection().findOneAndUpdate(
+                eq("member_id", memberId),
+                Updates.combine(Updates.inc("active_time", deltaMillis), Updates.set("member_name", memberName)),
+                new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER));
+        long total = after == null ? deltaMillis : toLong(after.get("active_time"));
+        log.log("added active_time (+" + deltaMillis + " = " + total + ")", memberId);
+        return total;
     }
 
-
-    public void updateDatetime(long activeTime, String effectiveName) {
-        Bson searchFilter = eq("member_id", member.getId());
-        Bson updatedDocument = new Document("active_time", activeTime).append("member_name", effectiveName);
-        getMongoCollection().updateOne(searchFilter, new Document("$set", updatedDocument));
-        log.log("updated active_time (" + activeTime + ")", member.getId());
+    /** @return die gespeicherte Gesamtzeit in Millisekunden, 0 wenn unbekannt */
+    public static long getActiveTime(@NotNull String memberId) {
+        Document document = collection().find(eq("member_id", memberId)).first();
+        return document == null ? 0 : toLong(document.get("active_time"));
     }
 
+    public static Optional<TopEntry> getMostActive() {
+        Document document = collection().find().sort(new Document("active_time", -1)).limit(1).first();
+        if (document == null) return Optional.empty();
+        String name = document.getString("member_name");
+        return Optional.of(new TopEntry(name == null ? "Unbekannt" : name, toLong(document.get("active_time"))));
+    }
 
-    // check no if user exist, because its only usage in RegularRoleListener
-    public long getActiveTime() {
-        Bson searchFiler = eq("member_id", member.getId());
-        FindIterable<Document> iterable = getMongoCollection().find(searchFiler);
-        Document document = iterable.first();
-        if (document != null){
-            for (Map.Entry<String, Object> entry : document.entrySet()){
-                if (entry.getKey().equals("active_time")){
-                    return Long.parseLong(String.valueOf(entry.getValue()));
-                }
+    /** Ältere Dokumente können active_time als Int32, Int64 oder Double enthalten. */
+    static long toLong(@Nullable Object value) {
+        if (value instanceof Number number) return number.longValue();
+        if (value instanceof String string) {
+            try {
+                return Long.parseLong(string.trim());
+            } catch (NumberFormatException ignored) {
+                return 0;
             }
         }
-
         return 0;
-    }
-
-
-    public String[] getMostActiveTimeUser() {
-        Bson sortCondition = new Document("active_time", -1);
-        FindIterable<Document> documentFindIterable = getMongoCollection().find().sort(sortCondition).limit(1);
-        Document document = documentFindIterable.first();
-        String[] result = {document.getString("member_name"), String.valueOf(document.getLong("active_time"))};
-        return result;
-    }
-
-
-    public void createNewMemberInDatabase() {
-        if (!existMemberInDatabase()){
-            Document document = new Document("member_id", member.getId());
-            document.append("member_name", member.getEffectiveName());
-            document.append("active_time", 0L);
-            getMongoCollection().insertOne(document);
-            log.log("create new member in collection", member.getId());
-        }else {
-            log.warn("tried to create an existing member", member.getId());
-        }
-
-    }
-
-
-    // Getter
-    private MongoCollection<Document> getMongoCollection() {
-        return mongoCollection;
     }
 }

@@ -38,7 +38,10 @@ public class MongoDB {
                     .applyToSocketSettings(builder ->
                             builder.readTimeout(30, TimeUnit.SECONDS)
                                     .connectTimeout(10, TimeUnit.SECONDS)
-                    ).build();
+                    )
+                    // Standard sind 30 s; so lange würde bei einem Ausfall jede Aktion hängen
+                    .applyToClusterSettings(builder -> builder.serverSelectionTimeout(5, TimeUnit.SECONDS))
+                    .build();
 
             client = MongoClients.create(settings);
             database = client.getDatabase("discord");

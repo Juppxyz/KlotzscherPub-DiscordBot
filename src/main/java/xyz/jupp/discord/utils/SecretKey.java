@@ -27,17 +27,8 @@ public class SecretKey {
         return value;
     }
 
-    // 116.203.156.8
     public final static String connectionString = getRequired("CONNECTION_STRING");
-    public final static String hetznerAPIKey = getOptional("HETZNER_API_KEY");
 
     public final static String key = getRequired("SECRET_KEY");
-
-    public final static String[] listOfBadwords = {"hure", "hore", "whore",
-            "nude", "rape", "vergewaltig", "cunt", "fotze", "schwuchtel",
-            "schwul", "nigger", "negger", "neger", "nigga", "niggar",
-            "neggar", "nigar", "hitler", "hidler", "holocaust"};
-
-    public final static String chatgptAPIKey = getOptional("OPENAI_KEY");
 
 }

@@ -10,7 +10,7 @@ import xyz.jupp.discord.commands.handler.CommandHandler;
 import xyz.jupp.discord.database.MongoDB;
 import xyz.jupp.discord.events.*;
 import xyz.jupp.discord.log.LoggerUtil;
-import xyz.jupp.discord.tasks.AfkHandler;
+import xyz.jupp.discord.survey.SurveyListener;
 import xyz.jupp.discord.utils.SecretKey;
 
 import java.util.EnumSet;
@@ -50,15 +50,12 @@ public class KlotzscherPub {
                                        new NicknameListener(), new OnGuildJoinListener(),
                                        new RegularRoleListener(), new RoleChangeListener(),
                                        new NSFWBotBlockListener(), new MembersCountChannelListener(),
-                                       new PreventFalseCommandsListener())
+                                       new PreventFalseCommandsListener(), new SurveyListener())
                     .build();
 
 
             logger.log("register commands ..");
             CommandHandler.registerCommands();
-
-            logger.log("try to create connection with mongodb ..");
-            MongoDB.getInstance();
 
             logger.log("bot started successfully.");
         }
@@ -68,15 +65,27 @@ public class KlotzscherPub {
 
     public static void main(String[] args) {
         logger.log( "start the klotzscherpub bot .. ");
-        getJda();
-        AfkHandler.getHandler().startHandler();
-    }
-    
+        // laufende Sprachsitzungen beim Herunterfahren (docker stop, Deploy) speichern statt verlieren
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            try {
+                logger.log("saved " + RegularRoleListener.saveAllSessions() + " running voice session(s) before shutdown");
+            } catch (Throwable t) {
+                logger.warn("could not save running voice sessions: " + t);
+            }
+        }, "save-sessions"));
 
-    // shutdown the bot
-    public static void shutdown(){
-        logger.warn("shutdown the klotzscherpub bot ..");
-        getJda().shutdownNow();
+        // Datenbank zuerst: Scheitert die Verbindung, endet der Prozess und Docker startet ihn neu.
+        // (Später wäre die Klasse MongoDB für die ganze Laufzeit kaputt und der Bot liefe ohne Datenbank weiter.)
+        logger.log("try to create connection with mongodb ..");
+        try {
+            MongoDB.getInstance();
+        } catch (Throwable t) {
+            logger.warn("mongodb is not reachable, exiting: " + t);
+            System.exit(1);
+        }
+
+        getJda();
+        // Zeiterfassung, RSS und Umfragen starten erst, wenn der Bot bereit ist (OnReadyListener)
     }
 
     // get the prefix from the bot

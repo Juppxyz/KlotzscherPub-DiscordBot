@@ -2,3 +2,8 @@
 /target/
 
 .env
+
+# IDE- und Build-Nebenprodukte
+.idea/
+*.iml
+dependency-reduced-pom.xml

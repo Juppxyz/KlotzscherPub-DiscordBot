@@ -5,9 +5,7 @@ services:
     restart: unless-stopped
     environment:
       CONNECTION_STRING: ${CONNECTION_STRING}
-      HETZNER_API_KEY: ${HETZNER_API_KEY}
       SECRET_KEY: ${SECRET_KEY}
-      OPENAI_KEY: ${OPENAI_KEY}
     networks:
       - internal-db
     volumes:

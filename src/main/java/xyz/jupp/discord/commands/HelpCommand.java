@@ -21,9 +21,10 @@ public class HelpCommand implements Command {
         stringBuilder.append(" » ").append("/active - Zeigt an, wie lange du schon aktiv auf dem Discord bist.\n\n");
         stringBuilder.append(" » ").append("/top - Zeigt den User mit der größten aktiven Zeit an.\n\n");
         stringBuilder.append(" » ").append("/gibsmir - Gibt dir die NSFW Rolle.\n\n");
-        stringBuilder.append(" » ").append("/umfrage [Frage] - Erstellt eine öffentliche Umfrage.\n\n");
-        stringBuilder.append(" » ").append("/chatgpt [Text] - Sendet einen Text an ChatGPT (Turbo). \n\n");
-        stringBuilder.append(" ❓ Fragen einfach direkt in " + KlotzscherPubGuild.getGuild().getTextChannelById(795763625017081856L).getAsMention());
+        stringBuilder.append(" » ").append("/umfrage abstimmung - Schnelle Frage zum Anklicken.\n\n");
+        stringBuilder.append(" » ").append("/umfrage fragebogen - Mehrere Fragen mit freien Antworten, auf Wunsch anonym.\n\n");
+        stringBuilder.append(" » ").append("/umfrage liste - Zeigt laufende und zuletzt beendete Fragebögen.\n\n");
+        stringBuilder.append(" ❓ Fragen einfach direkt in <#").append(KlotzscherPubGuild.MAIN_TEXT_CHANNEL_ID).append(">");
         return stringBuilder.toString();
     }
 
