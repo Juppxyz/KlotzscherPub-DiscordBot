@@ -3,17 +3,32 @@ services:
     build: .
     container_name: discordbot
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
-      CONNECTION_STRING: ${CONNECTION_STRING}
-      HETZNER_API_KEY: ${HETZNER_API_KEY}
+      DATABASE_URL: jdbc:postgresql://postgres:5432/discord
+      DATABASE_USER: discord
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Bitte POSTGRES_PASSWORD in die .env eintragen. Beim Umstieg von MongoDB zuerst tools/umzug.sh starten}
       SECRET_KEY: ${SECRET_KEY}
-      OPENAI_KEY: ${OPENAI_KEY}
-    networks:
-      - internal-db
-    volumes:
-      - ./data:/app/data
 
-networks:
-  internal-db:
-    external: true
-    name: ${MONGO_NETWORK:-mongodb_internal-db}
+  # von außen nicht erreichbar, nur für den Bot
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: discord
+      POSTGRES_USER: discord
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Bitte POSTGRES_PASSWORD in die .env eintragen. Beim Umstieg von MongoDB zuerst tools/umzug.sh starten}
+    volumes:
+      # ab PostgreSQL 18 liegt der Ordner eine Ebene höher als früher (nicht mehr .../data)
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # über TCP: Beim allerersten Start antwortet am Socket schon ein vorläufiger Server
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U discord -d discord"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  postgres-data:

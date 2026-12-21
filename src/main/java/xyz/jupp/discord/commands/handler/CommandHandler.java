@@ -1,11 +1,9 @@
 package xyz.jupp.discord.commands.handler;
 
 
-import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
-import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
-import net.dv8tion.jda.api.interactions.commands.OptionType;
+import net.dv8tion.jda.api.interactions.InteractionContextType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
 import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
 import org.jetbrains.annotations.NotNull;
@@ -13,7 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import xyz.jupp.discord.commands.*;
 import xyz.jupp.discord.core.KlotzscherPub;
-import xyz.jupp.discord.events.ChatGPTListener;
+import xyz.jupp.discord.core.KlotzscherPubGuild;
 
 import java.util.*;
 
@@ -22,8 +20,8 @@ import static xyz.jupp.discord.core.KlotzscherPub.getJda;
 
 public class CommandHandler extends ListenerAdapter {
 
-    private static final HashMap<String, Command> commands = new HashMap<>();
-    public synchronized static HashMap<String, Command> getCommands() {
+    private static final Map<String, Command> commands = new HashMap<>();
+    public synchronized static Map<String, Command> getCommands() {
         return commands;
     }
 
@@ -31,10 +29,16 @@ public class CommandHandler extends ListenerAdapter {
 
     @Override
     public void onSlashCommandInteraction(@NotNull SlashCommandInteractionEvent event) {
-        String commandInput = event.getName();
-        if (commands.containsKey(commandInput)){
-            log.info("execute command " + event.getName(), Objects.requireNonNull(event.getMember()).getId());
-            commands.get(commandInput).action(event);
+        // Befehle gibt es nur auf dem KlotzscherPub (nicht in DMs oder auf fremden Servern)
+        if (event.getGuild() == null || event.getGuild().getIdLong() != KlotzscherPubGuild.GUILD_ID
+                || event.getMember() == null) {
+            return;
+        }
+
+        Command command = commands.get(event.getName());
+        if (command != null) {
+            log.info("execute command {} ({})", event.getName(), event.getMember().getId());
+            command.action(event);
         }
     }
 
@@ -46,35 +50,19 @@ public class CommandHandler extends ListenerAdapter {
                 new HelpCommand(),
                 new NSFWCommand(),
                 new TopCommand(),
-                new StartStopMCServerCommand(),
-                new CreateNewSurveyCommand(),
-                new ChatGPTListener()
+                new SurveyCommand()
         );
 
         List<SlashCommandData> slashCommands = new ArrayList<>();
         for (Command command : commands) {
-            getCommands().put(command.getCommandOptions().getCommandName(), command);
-            SlashCommandData commandData = Commands.slash(
-                    command.getCommandOptions().getCommandName(),
-                    command.getCommandOptions().getDescription()
-            );
-
-            if (command.getCommandOptions().getCommandName().equals("umfrage")
-                    || command.getCommandOptions().getCommandName().equals("chatgpt")){
-                commandData.addOption(OptionType.STRING, "text", "Deine Frage", true);
-            }
-            if (command.getCommandOptions().getCommandName().equals("minecraft")) {
-                commandData.addOption(OptionType.STRING, "aktion", "'start' oder 'stop'", true);
-            }
-            if (command.getCommandOptions().getCommandName().equals("savetime")) {
-                commandData.setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR));
-            }
-            if (command.getCommandOptions().getCommandName().equals("play")) {
-                commandData.setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
-                        .addOption(OptionType.STRING, "url", "Die URL der Audio-Datei");
-            }
+            String name = command.getCommandOptions().getCommandName();
+            getCommands().put(name, command);
+            SlashCommandData commandData = Commands.slash(name, command.getCommandOptions().getDescription())
+                    .setContexts(InteractionContextType.GUILD);
+            command.configure(commandData);
             slashCommands.add(commandData);
         }
+        // ersetzt die komplette Liste: Befehle, die es hier nicht mehr gibt, verschwinden damit auch bei Discord
         getJda().updateCommands().addCommands(slashCommands).queue();
     }
 
