@@ -7,7 +7,7 @@ import net.dv8tion.jda.api.events.guild.member.GuildMemberRemoveEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import org.jetbrains.annotations.NotNull;
 import xyz.jupp.discord.core.KlotzscherPubGuild;
-import xyz.jupp.discord.database.MemberCountCollection;
+import xyz.jupp.discord.database.MemberCountStore;
 import xyz.jupp.discord.log.LoggerUtil;
 
 public class MembersCountChannelListener extends ListenerAdapter {
@@ -39,7 +39,7 @@ public class MembersCountChannelListener extends ListenerAdapter {
         int amountOfMembers = guild.getMemberCount();
         String placeholder = "» Mitglieder: " + amountOfMembers;
         logger.log("updated name for members-count channel", String.valueOf(amountOfMembers));
-        new MemberCountCollection().saveGuildMemberCount(amountOfMembers);
+        MemberCountStore.save(amountOfMembers);
         channel.getManager().setName(placeholder).queue();
     }
 

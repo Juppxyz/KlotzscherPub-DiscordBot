@@ -10,7 +10,7 @@ import net.dv8tion.jda.api.interactions.Interaction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import xyz.jupp.discord.core.KlotzscherPubGuild;
-import xyz.jupp.discord.database.SurveyCollection;
+import xyz.jupp.discord.database.SurveyStore;
 import xyz.jupp.discord.log.LoggerUtil;
 
 import java.time.Instant;
@@ -41,7 +41,6 @@ public final class SurveyService {
     public static synchronized void start() {
         if (started) return;
         started = true;
-        execute(SurveyCollection::createIndexes);
         executor.scheduleWithFixedDelay(() -> runLogged(SurveyService::closeDueSurveys), 1, 1, TimeUnit.MINUTES);
     }
 
@@ -99,16 +98,16 @@ public final class SurveyService {
     @NotNull
     static Survey publish(@NotNull SurveyDraft draft, @NotNull List<SurveyQuestion> questions, @NotNull Member creator,
                           @NotNull GuildMessageChannel channel) {
-        Survey survey = new Survey(SurveyCollection.newId(), channel.getId(), null, creator.getId(), creator.getEffectiveName(),
+        Survey survey = new Survey(SurveyStore.newId(), channel.getId(), null, creator.getId(), creator.getEffectiveName(),
                 draft.title(), draft.intro(), questions, draft.anonymous(), draft.anonymous() ? Survey.newSalt() : null,
                 Instant.now().plusSeconds(TimeUnit.DAYS.toSeconds(draft.days())), null);
-        SurveyCollection.insert(survey);
+        SurveyStore.insert(survey);
         try {
             Message message = channel.sendMessageEmbeds(SurveyMessages.surveyCard(survey, 0))
                     .setComponents(SurveyMessages.surveyButtons(survey)).complete();
-            SurveyCollection.setMessageId(survey.id(), message.getId());
+            SurveyStore.setMessageId(survey.id(), message.getId());
         } catch (RuntimeException e) {
-            SurveyCollection.delete(survey.id());
+            SurveyStore.delete(survey.id());
             throw e;
         }
         logger.log("published survey " + survey.id(), creator.getId());
@@ -117,13 +116,13 @@ public final class SurveyService {
 
     /** @return die beendete Umfrage; leer, wenn sie schon beendet war */
     static Optional<Survey> close(@NotNull Survey survey) {
-        Optional<Survey> closed = SurveyCollection.close(survey.id());
+        Optional<Survey> closed = SurveyStore.close(survey.id());
         closed.ifPresent(SurveyService::refreshCard);
         return closed;
     }
 
     static void delete(@NotNull Survey survey) {
-        SurveyCollection.delete(survey.id());
+        SurveyStore.delete(survey.id());
         GuildMessageChannel channel = channelOf(survey);
         if (channel != null && survey.messageId() != null) {
             channel.deleteMessageById(survey.messageId()).queue(null, error -> { /* schon weg */ });
@@ -135,7 +134,7 @@ public final class SurveyService {
         GuildMessageChannel channel = channelOf(survey);
         if (channel == null || survey.messageId() == null) return;
         try {
-            channel.editMessageEmbedsById(survey.messageId(), SurveyMessages.surveyCard(survey, SurveyCollection.countAnswers(survey.id())))
+            channel.editMessageEmbedsById(survey.messageId(), SurveyMessages.surveyCard(survey, SurveyStore.countAnswers(survey.id())))
                     .setComponents(SurveyMessages.surveyButtons(survey))
                     .queue(null, error -> logger.warn("could not update card of survey " + survey.id() + ": " + error.getMessage()));
         } catch (RuntimeException e) {
@@ -147,7 +146,7 @@ public final class SurveyService {
     private static void closeDueSurveys() {
         // bei einer Discord-Störung warten, sonst bliebe die Karte im Kanal für immer offen
         if (KlotzscherPubGuild.getGuild() == null) return;
-        for (Survey survey : SurveyCollection.findDue(Instant.now())) {
+        for (Survey survey : SurveyStore.findDue(Instant.now())) {
             close(survey).ifPresent(SurveyService::notifyCreator);
         }
     }

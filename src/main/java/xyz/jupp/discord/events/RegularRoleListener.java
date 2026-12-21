@@ -18,7 +18,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import xyz.jupp.discord.core.KlotzscherPub;
 import xyz.jupp.discord.core.KlotzscherPubGuild;
-import xyz.jupp.discord.database.RegularCollection;
+import xyz.jupp.discord.database.RegularStore;
 import xyz.jupp.discord.log.LoggerUtil;
 import xyz.jupp.discord.utils.PrivacyProtectionUtil;
 
@@ -193,7 +193,7 @@ public class RegularRoleListener extends ListenerAdapter {
 
     /**
      * Addiert Zeit plus früher nicht gespeicherte Zeit in der Datenbank auf. Wirft nicht: Scheitert das Schreiben
-     * (z. B. MongoDB nicht erreichbar), wird die Zeit gemerkt und beim nächsten Mal mitgeschrieben.
+     * (z. B. Datenbank nicht erreichbar), wird die Zeit gemerkt und beim nächsten Mal mitgeschrieben.
      * @return die neue Gesamtzeit, oder -1, wenn nichts gespeichert wurde
      */
     private static long saveTime(@NotNull String memberId, @NotNull String memberName, long deltaMillis) {
@@ -201,8 +201,8 @@ public class RegularRoleListener extends ListenerAdapter {
         long millis = Math.max(0, deltaMillis) + (pending == null ? 0 : pending.millis());
         if (millis <= 0) return -1;
         try {
-            return RegularCollection.addActiveTime(memberId, memberName, millis);
-        } catch (RuntimeException | LinkageError e) {
+            return RegularStore.addActiveTime(memberId, memberName, millis);
+        } catch (RuntimeException e) {
             unsaved.merge(memberId, new Unsaved(millis, memberName),
                     (old, add) -> new Unsaved(old.millis() + add.millis(), add.memberName()));
             log.error("could not save " + millis + " ms of " + memberId + ", will retry: " + e, null);

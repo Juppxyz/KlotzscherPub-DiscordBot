@@ -27,7 +27,10 @@ public class SecretKey {
         return value;
     }
 
-    public final static String connectionString = getRequired("CONNECTION_STRING");
+    /** z. B. jdbc:postgresql://postgres:5432/discord */
+    public final static String databaseUrl = getRequired("DATABASE_URL");
+    public final static String databaseUser = getRequired("DATABASE_USER");
+    public final static String databasePassword = getRequired("DATABASE_PASSWORD");
 
     public final static String key = getRequired("SECRET_KEY");
 

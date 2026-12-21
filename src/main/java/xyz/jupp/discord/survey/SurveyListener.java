@@ -15,7 +15,7 @@ import net.dv8tion.jda.api.interactions.modals.ModalMapping;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import xyz.jupp.discord.core.KlotzscherPubGuild;
-import xyz.jupp.discord.database.SurveyCollection;
+import xyz.jupp.discord.database.SurveyStore;
 import xyz.jupp.discord.log.LoggerUtil;
 import xyz.jupp.discord.utils.EmbedMessageUtil;
 
@@ -61,8 +61,8 @@ public class SurveyListener extends ListenerAdapter {
     public static void showList(@NotNull SlashCommandInteractionEvent event) {
         event.deferReply(true).queue();
         run(event, () -> {
-            List<Survey> surveys = new ArrayList<>(SurveyCollection.findOpen());
-            surveys.addAll(SurveyCollection.findRecentlyClosed(5));
+            List<Survey> surveys = new ArrayList<>(SurveyStore.findOpen());
+            surveys.addAll(SurveyStore.findRecentlyClosed(5));
             surveys.removeIf(survey -> survey.messageId() == null // nie im Kanal angekommen
                     || !SurveyService.maySee(event.getMember(), survey) && !SurveyService.mayManage(event.getMember(), survey));
             if (surveys.isEmpty()) {
@@ -99,7 +99,7 @@ public class SurveyListener extends ListenerAdapter {
                     replaceMessage(event, "Entwurf verworfen.", Color.BLUE, List.of());
                 }
                 case MANAGE -> withManagedSurvey(event, target.id(), survey ->
-                        event.reply(SurveyMessages.managePanel(survey, SurveyCollection.countAnswers(survey.id())))
+                        event.reply(SurveyMessages.managePanel(survey, SurveyStore.countAnswers(survey.id())))
                                 .setComponents(SurveyMessages.manageButtons(survey)).setEphemeral(true).queue());
                 case RESULTS -> withManagedSurvey(event, target.id(), survey -> showResults(event, survey));
                 case SHARE -> withManagedSurvey(event, target.id(), survey -> shareResults(event, survey));
@@ -193,12 +193,12 @@ public class SurveyListener extends ListenerAdapter {
     // ---- Teilnehmen ----
 
     private static void openAnswerForm(ButtonInteractionEvent event, String surveyId) {
-        Survey survey = SurveyCollection.find(surveyId).orElse(null);
+        Survey survey = SurveyStore.find(surveyId).orElse(null);
         if (!checkOpen(event, survey)) return;
         shownSurveys.put(survey.id(), survey);
         List<List<String>> previous = unsavedAnswers.get(unsavedKey(event, survey.id()));
         if (previous == null) {
-            previous = SurveyCollection.findAnswer(survey.id(), survey.participantKey(event.getUser().getId()))
+            previous = SurveyStore.findAnswer(survey.id(), survey.participantKey(event.getUser().getId()))
                     .map(Survey.Answer::values).orElse(null);
         }
         event.replyModal(SurveyMessages.answerForm(survey, previous)).queue();
@@ -208,7 +208,7 @@ public class SurveyListener extends ListenerAdapter {
         if (isFromOwnMessage(event)) event.deferEdit().queue();
         else event.deferReply(true).queue();
         try {
-            Survey survey = SurveyCollection.find(surveyId).orElse(null);
+            Survey survey = SurveyStore.find(surveyId).orElse(null);
             if (checkOpen(event, survey)) saveAnswer(event, survey, readAnswer(event, survey));
         } catch (RuntimeException e) {
             // Datenbank weg: Das Formular ist schon zu, also das Getippte aufheben
@@ -240,7 +240,7 @@ public class SurveyListener extends ListenerAdapter {
         Button withdraw = Button.secondary(SurveyAction.ANSWER_WITHDRAW.id(survey.id()), "Antwort zurückziehen");
 
         if (answer.isEmpty()) {
-            boolean answeredBefore = SurveyCollection.findAnswer(survey.id(), answer.participantKey()).isPresent();
+            boolean answeredBefore = SurveyStore.findAnswer(survey.id(), answer.participantKey()).isPresent();
             replaceMessage(event, answeredBefore ? "Du hast alles geleert. Deine bisherige Antwort zählt aber noch, bis du sie zurückziehst."
                     : "Du hast noch nichts eingetragen.", Color.ORANGE, answeredBefore ? List.of(withdraw) : List.of());
             return;
@@ -255,7 +255,7 @@ public class SurveyListener extends ListenerAdapter {
             return;
         }
 
-        SurveyCollection.saveAnswer(survey.id(), answer);
+        SurveyStore.saveAnswer(survey.id(), answer);
         unsavedAnswers.remove(unsavedKey(event, survey.id()));
         SurveyService.refreshCard(survey);
         replaceMessage(event, "Danke, deine Antwort ist gespeichert! Bis zum Ende der Umfrage kannst du sie über „Teilnehmen“ ändern.",
@@ -263,9 +263,9 @@ public class SurveyListener extends ListenerAdapter {
     }
 
     private static void withdrawAnswer(ButtonInteractionEvent event, String surveyId) {
-        Survey survey = SurveyCollection.find(surveyId).orElse(null);
+        Survey survey = SurveyStore.find(surveyId).orElse(null);
         if (!checkOpen(event, survey)) return;
-        boolean deleted = SurveyCollection.deleteAnswer(survey.id(), survey.participantKey(event.getUser().getId()));
+        boolean deleted = SurveyStore.deleteAnswer(survey.id(), survey.participantKey(event.getUser().getId()));
         unsavedAnswers.remove(unsavedKey(event, survey.id()));
         if (deleted) SurveyService.refreshCard(survey);
         replaceMessage(event, deleted ? "Deine Antwort ist gelöscht." : "Von dir gibt es hier keine Antwort.", Color.BLUE, List.of());
@@ -283,7 +283,7 @@ public class SurveyListener extends ListenerAdapter {
     private static void showResults(ButtonInteractionEvent event, Survey survey) {
         if (!checkResultsVisible(event, survey)) return;
         event.deferReply(true).queue();
-        SurveyResults results = new SurveyResults(survey, SurveyCollection.findAnswers(survey.id()));
+        SurveyResults results = new SurveyResults(survey, SurveyStore.findAnswers(survey.id()));
         event.getHook().editOriginalEmbeds(SurveyMessages.resultCard(results))
                 .setFiles(SurveyMessages.resultFiles(results))
                 .queue(null, error -> {
@@ -301,15 +301,15 @@ public class SurveyListener extends ListenerAdapter {
             return;
         }
         event.deferEdit().queue();
-        SurveyResults results = new SurveyResults(survey, SurveyCollection.findAnswers(survey.id()));
+        SurveyResults results = new SurveyResults(survey, SurveyStore.findAnswers(survey.id()));
         channel.sendMessageEmbeds(SurveyMessages.resultCard(results)).addFiles(SurveyMessages.publicResultFile(results)).complete();
         replaceMessage(event, "Das Ergebnis steht jetzt in " + channel.getAsMention() + ", ohne Namen.", Color.GREEN, List.of());
     }
 
     private static void endSurvey(ButtonInteractionEvent event, Survey survey) {
-        Survey closed = SurveyService.close(survey).or(() -> SurveyCollection.find(survey.id())).orElse(survey);
+        Survey closed = SurveyService.close(survey).or(() -> SurveyStore.find(survey.id())).orElse(survey);
         event.editMessageEmbeds(EmbedMessageUtil.buildSlashCommand(
-                        SurveyMessages.managePanel(closed, SurveyCollection.countAnswers(closed.id())), Color.BLUE))
+                        SurveyMessages.managePanel(closed, SurveyStore.countAnswers(closed.id())), Color.BLUE))
                 .setComponents(SurveyMessages.manageButtons(closed)).queue();
     }
 
@@ -329,7 +329,7 @@ public class SurveyListener extends ListenerAdapter {
     }
 
     private static void withManagedSurvey(ButtonInteractionEvent event, String surveyId, Consumer<Survey> action) {
-        Survey survey = SurveyCollection.find(surveyId).orElse(null);
+        Survey survey = SurveyStore.find(surveyId).orElse(null);
         if (survey == null) answer(event, "Diese Umfrage gibt es nicht mehr.", Color.ORANGE);
         else if (!SurveyService.mayManage(event.getMember(), survey)) {
             answer(event, "Verwalten können die Umfrage nur " + survey.creatorName() + " und das Team.", Color.ORANGE);
@@ -350,8 +350,8 @@ public class SurveyListener extends ListenerAdapter {
         SurveyService.execute(() -> {
             try {
                 action.run();
-            } catch (Exception | LinkageError e) {
-                logger.error("survey interaction failed: " + e, e instanceof Exception exception ? exception : null);
+            } catch (Exception e) {
+                logger.error("survey interaction failed", e);
                 answer(event, "Huch, das hat leider nicht geklappt. Versuch es bitte später nochmal.", Color.RED);
             }
         });

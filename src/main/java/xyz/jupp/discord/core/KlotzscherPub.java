@@ -7,7 +7,7 @@ import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.utils.MemberCachePolicy;
 import net.dv8tion.jda.api.utils.cache.CacheFlag;
 import xyz.jupp.discord.commands.handler.CommandHandler;
-import xyz.jupp.discord.database.MongoDB;
+import xyz.jupp.discord.database.Database;
 import xyz.jupp.discord.events.*;
 import xyz.jupp.discord.log.LoggerUtil;
 import xyz.jupp.discord.survey.SurveyListener;
@@ -75,12 +75,11 @@ public class KlotzscherPub {
         }, "save-sessions"));
 
         // Datenbank zuerst: Scheitert die Verbindung, endet der Prozess und Docker startet ihn neu.
-        // (Später wäre die Klasse MongoDB für die ganze Laufzeit kaputt und der Bot liefe ohne Datenbank weiter.)
-        logger.log("try to create connection with mongodb ..");
+        logger.log("try to connect to the database ..");
         try {
-            MongoDB.getInstance();
+            Database.connect();
         } catch (Throwable t) {
-            logger.warn("mongodb is not reachable, exiting: " + t);
+            logger.warn("database is not reachable, exiting: " + t);
             System.exit(1);
         }
 

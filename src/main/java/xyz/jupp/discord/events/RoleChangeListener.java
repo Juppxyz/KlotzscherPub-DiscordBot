@@ -7,7 +7,7 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import org.jetbrains.annotations.NotNull;
 import xyz.jupp.discord.core.KlotzscherPub;
 import xyz.jupp.discord.core.KlotzscherPubGuild;
-import xyz.jupp.discord.database.RegularCollection;
+import xyz.jupp.discord.database.RegularStore;
 import xyz.jupp.discord.log.LoggerUtil;
 
 public class RoleChangeListener extends ListenerAdapter {
@@ -26,7 +26,7 @@ public class RoleChangeListener extends ListenerAdapter {
         if (!regularRoleAdded) return;
 
         Member member = event.getMember();
-        if (RegularCollection.getActiveTime(member.getId()) >= KlotzscherPub.getNeededTimeForRegularRole()) return;
+        if (RegularStore.getActiveTime(member.getId()) >= KlotzscherPub.getNeededTimeForRegularRole()) return;
 
         Role regularRole = event.getGuild().getRoleById(REGULAR_ROLE_ID);
         if (regularRole == null) return;

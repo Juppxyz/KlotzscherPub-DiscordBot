@@ -4,7 +4,7 @@ import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import xyz.jupp.discord.commands.handler.Command;
 import xyz.jupp.discord.commands.handler.CommandOptions;
-import xyz.jupp.discord.database.RegularCollection;
+import xyz.jupp.discord.database.RegularStore;
 import xyz.jupp.discord.log.LoggerUtil;
 import xyz.jupp.discord.utils.EmbedMessageUtil;
 
@@ -22,7 +22,7 @@ public class TopCommand implements Command {
         Member member = event.getMember();
         logger.log("execute top command", member.getId());
 
-        Optional<RegularCollection.TopEntry> top = RegularCollection.getMostActive();
+        Optional<RegularStore.TopEntry> top = RegularStore.getMostActive();
         if (top.isEmpty()) {
             event.replyEmbeds(EmbedMessageUtil.buildSlashCommand("Es wurde noch keine aktive Zeit erfasst.", Color.BLUE))
                     .setEphemeral(true).queue();

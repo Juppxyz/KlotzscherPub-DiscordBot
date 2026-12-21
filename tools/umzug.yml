@@ -1,0 +1,16 @@
+# Nur für tools/umzug.sh: liest die alte MongoDB über ihr bisheriges Netzwerk aus.
+services:
+  mongo-export:
+    image: mongo:8
+    environment:
+      CONNECTION_STRING: ${CONNECTION_STRING:?CONNECTION_STRING der alten MongoDB fehlt in der .env}
+    networks:
+      - alte-mongodb
+    volumes:
+      - ./tools/umzug-export.js:/export.js:ro
+    entrypoint: ["sh", "-c", "exec mongosh \"$$CONNECTION_STRING\" --quiet --file /export.js"]
+
+networks:
+  alte-mongodb:
+    external: true
+    name: ${MONGO_NETWORK:-mongodb_internal-db}

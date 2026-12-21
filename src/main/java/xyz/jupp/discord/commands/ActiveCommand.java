@@ -4,7 +4,7 @@ import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import xyz.jupp.discord.commands.handler.Command;
 import xyz.jupp.discord.commands.handler.CommandOptions;
-import xyz.jupp.discord.database.RegularCollection;
+import xyz.jupp.discord.database.RegularStore;
 import xyz.jupp.discord.events.RegularRoleListener;
 import xyz.jupp.discord.utils.EmbedMessageUtil;
 import xyz.jupp.discord.utils.PrivacyProtectionUtil;
@@ -24,7 +24,7 @@ public class ActiveCommand implements Command {
         }
 
         // gespeicherte Zeit plus die gerade laufende Sitzung
-        long activeMillis = RegularCollection.getActiveTime(member.getId()) + RegularRoleListener.getRunningMillis(member.getId());
+        long activeMillis = RegularStore.getActiveTime(member.getId()) + RegularRoleListener.getRunningMillis(member.getId());
         long activeTime = TimeUnit.MILLISECONDS.toHours(activeMillis);
         String timeText = activeTime == 1 ? "1 Stunde" : activeTime + " Stunden";
         event.replyEmbeds(

@@ -72,9 +72,6 @@ public class OnReadyListener extends ListenerAdapter {
             step.run();
         } catch (Exception e) {
             logger.error("startup step '" + name + "' failed", e);
-        } catch (LinkageError e) {
-            // z. B. NoClassDefFoundError, wenn die MongoDB-Verbindung beim Start gescheitert ist
-            logger.error("startup step '" + name + "' failed: " + e, null);
         }
     }
 
